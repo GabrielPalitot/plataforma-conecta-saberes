@@ -1,0 +1,7 @@
+.env.prod
+.env
+.env.local
+.env.development
+.env.test
+uploads/
+node_modules/

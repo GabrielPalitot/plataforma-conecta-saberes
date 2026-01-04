@@ -1,0 +1,271 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+  //output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  PROFESSOR
+  ADMIN
+}
+
+enum SpaceMemberRole {
+  PARTICIPANT
+  MODERATOR
+  OWNER
+}
+
+enum EventParticipationStatus {
+  CONFIRMED
+  MAYBE
+  DECLINED
+}
+
+enum EventType {
+  ONLINE
+  IN_PERSON
+}
+
+enum FileStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id              String    @id @default(uuid())
+  name            String
+  email           String    @unique
+  password        String
+  role            UserRole  @default(STUDENT)
+  registration    Int?      @unique
+  isActive        Boolean   @default(true) @map("is_active")
+  emailVerifiedAt DateTime? @map("email_verified_at")
+  activationToken String?   @map("activation_token")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  resetPasswordToken   String?   @map("reset_password_token")
+  resetPasswordExpires DateTime? @map("reset_password_expires")
+
+  userRoles           UserRoles[]
+  courses             Courses[]
+  disciplines         Disciplines[]
+  CollaborationSpaces CollaborationSpaces[]
+  SpaceMember         SpaceMember[]
+  WallPosts           WallPost[]
+  Event               Event[]
+  EventParticipation  EventParticipation[]
+  resources           Resource[]
+  comments            Comment[]
+
+  @@map("users")
+}
+
+model Role {
+  id          String      @id @default(uuid())
+  name        String      @unique
+  description String?
+  createdAt   DateTime    @default(now()) @map("created_at")
+  updatedAt   DateTime    @updatedAt @map("updated_at")
+  userRoles   UserRoles[]
+
+  @@map("roles")
+}
+
+model UserRoles {
+  userId    String   @map("user_id")
+  roleId    String   @map("role_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id])
+  role Role @relation(fields: [roleId], references: [id])
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model Courses {
+  id         String   @id @default(uuid())
+  name       String
+  creatorId  String   @map("creator_id")
+  courseCode String?  @unique @map("course_code")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  creator     User          @relation(fields: [creatorId], references: [id])
+  disciplines Disciplines[]
+
+  @@map("courses")
+}
+
+model Disciplines {
+  id             String   @id @default(uuid())
+  name           String
+  disciplineCode String   @unique @map("discipline_code")
+  courseId       String   @map("course_id")
+  assignedTo     String   @map("assigned_to")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  course               Courses               @relation(fields: [courseId], references: [id])
+  responsibleProfessor User?                 @relation(fields: [assignedTo], references: [id])
+  CollaborationSpaces  CollaborationSpaces[]
+
+  @@map("disciplines")
+}
+
+model CollaborationSpaces {
+  id           String   @id @default(uuid())
+  spaceName    String   @map("space_name")
+  description  String?  @map("description")
+  disciplineId String   @map("discipline_id")
+  creatorId    String   @map("creator_id")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  creator    User               @relation(fields: [creatorId], references: [id])
+  discipline Disciplines        @relation(fields: [disciplineId], references: [id])
+  members    SpaceMember[]
+  wallPosts  WallPost[]
+  events     Event[]
+  resources  Resource[]
+  categories ResourceCategory[]
+
+  @@map("collaboration_spaces")
+}
+
+model SpaceMember {
+  id        String          @id @default(uuid())
+  spaceId   String          @map("space_id")
+  userId    String          @map("user_id")
+  createdAt DateTime        @default(now()) @map("created_at")
+  updatedAt DateTime        @updatedAt @map("updated_at")
+  spaceRole SpaceMemberRole @default(PARTICIPANT) @map("space_role")
+
+  space CollaborationSpaces @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  user  User                @relation(fields: [userId], references: [id])
+
+  @@unique([spaceId, userId])
+  @@map("space_members")
+}
+
+model WallPost {
+  id            String     @id @default(uuid())
+  spaceId       String     @map("space_id")
+  authorId      String     @map("author_id")
+  content       String     @map("content")
+  attachmentUrl String?    @map("attachment_url")
+  isPinned      Boolean    @default(false) @map("is_pinned")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+  attachments   Resource[]
+
+  creator  User                @relation(fields: [authorId], references: [id])
+  space    CollaborationSpaces @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  comments Comment[]
+
+  @@map("wall_posts")
+}
+
+model Event {
+  id               String     @id @default(uuid())
+  spaceId          String     @map("space_id")
+  title            String     @map("title")
+  eventDescription String?    @map("event_description")
+  startTime        DateTime   @map("start_time")
+  endTime          DateTime   @map("end_time")
+  eventType        EventType  @default(ONLINE) @map("event_type")
+  locationOrLink   String?    @map("location_or_link")
+  createdById      String     @map("created_by_id")
+  createdAt        DateTime   @default(now()) @map("created_at")
+  updatedAt        DateTime   @updatedAt @map("updated_at")
+  attachments      Resource[]
+
+  space              CollaborationSpaces  @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  creator            User                 @relation(fields: [createdById], references: [id])
+  EventParticipation EventParticipation[]
+
+  @@map("events")
+}
+
+model EventParticipation {
+  id                  String                   @id @default(uuid())
+  eventId             String                   @map("event_id")
+  studentId           String                   @map("student_id")
+  participationStatus EventParticipationStatus @default(MAYBE) @map("status")
+  confirmationAt      DateTime                 @default(now()) @map("confirmation_at")
+  createdAt           DateTime                 @default(now()) @map("created_at")
+  updatedAt           DateTime                 @updatedAt @map("updated_at")
+
+  event   Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  student User  @relation(fields: [studentId], references: [id])
+
+  @@unique([eventId, studentId])
+  @@map("event_participation")
+}
+
+model Resource {
+  id           String @id @default(uuid())
+  filename     String
+  originalName String
+  mimeType     String
+  size         Int
+  url          String
+
+  status FileStatus @default(PENDING)
+
+  spaceId    String  @map("space_id")
+  uploaderId String  @map("uploader_id")
+  categoryId String? @map("category_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  space    CollaborationSpaces @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  uploader User                @relation(fields: [uploaderId], references: [id])
+  category ResourceCategory?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  wallPosts WallPost[]
+  events    Event[]
+
+  @@map("resources")
+}
+
+model ResourceCategory {
+  id   String @id @default(uuid())
+  name String
+
+  spaceId String @map("space_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  space     CollaborationSpaces @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  resources Resource[]
+
+  @@unique([spaceId, name])
+  @@map("resource_categories")
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  content   String
+  postId    String   @map("post_id")
+  authorId  String   @map("author_id")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  post   WallPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author User     @relation(fields: [authorId], references: [id])
+
+  @@map("comments")
+}

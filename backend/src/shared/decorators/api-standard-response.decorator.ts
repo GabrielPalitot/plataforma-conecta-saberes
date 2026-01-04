@@ -1,0 +1,79 @@
+import { applyDecorators, Type } from '@nestjs/common';
+import {
+  ApiExtraModels,
+  ApiProperty,
+  ApiResponse,
+  getSchemaPath,
+} from '@nestjs/swagger';
+
+export class StandardResponseDto<T> {
+  @ApiProperty({
+    description: 'Indicates wheter the request was successful or not',
+    example: false,
+  })
+  error: boolean;
+
+  @ApiProperty({
+    description: 'Data returned by the request',
+  })
+  @ApiProperty()
+  data: T;
+}
+
+export interface IApiStandardResponseOptions<TModel extends Type> {
+  model?: TModel;
+  isArray?: boolean;
+  status?: number;
+  description?: string;
+}
+
+export function ApiStandardResponse<TModel extends Type>(
+  options: IApiStandardResponseOptions<TModel> = {},
+): MethodDecorator {
+  const {
+    model,
+    isArray = false,
+    status = 200,
+    description = 'Success Operation',
+  } = options;
+
+  let dataSchema: Record<string, any>;
+
+  if (model && isArray) {
+    dataSchema = {
+      type: 'array',
+      items: { $ref: getSchemaPath(model) },
+    };
+  } else if (model) {
+    dataSchema = { $ref: getSchemaPath(model) };
+  } else {
+    dataSchema = { type: 'object', nullable: true, example: null };
+  }
+
+  const responseDecorator = ApiResponse({
+    status,
+    description,
+    schema: {
+      allOf: [
+        { $ref: getSchemaPath(StandardResponseDto) },
+        {
+          properties: {
+            data: dataSchema,
+          },
+        },
+      ],
+    },
+  });
+
+  if (model) {
+    return applyDecorators(
+      ApiExtraModels(StandardResponseDto, model),
+      responseDecorator,
+    );
+  } else {
+    return applyDecorators(
+      ApiExtraModels(StandardResponseDto),
+      responseDecorator,
+    );
+  }
+}

@@ -1,0 +1,30 @@
+# CategoryResponseDto
+
+
+## Properties
+
+Name | Type | Description | Notes
+------------ | ------------- | ------------- | -------------
+**id** | **string** |  | [default to undefined]
+**name** | **string** |  | [default to undefined]
+**spaceId** | **string** |  | [default to undefined]
+**createdAt** | **string** |  | [default to undefined]
+**updatedAt** | **string** |  | [default to undefined]
+**resourceCount** | **number** | Total of Archives in category | [default to undefined]
+
+## Example
+
+```typescript
+import { CategoryResponseDto } from './api';
+
+const instance: CategoryResponseDto = {
+    id,
+    name,
+    spaceId,
+    createdAt,
+    updatedAt,
+    resourceCount,
+};
+```
+
+[[Back to Model list]](../README.md#documentation-for-models) [[Back to API list]](../README.md#documentation-for-api-endpoints) [[Back to README]](../README.md)
